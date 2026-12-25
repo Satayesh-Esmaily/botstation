@@ -1,7 +1,11 @@
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
-  /* config options here */
+  // Stop `next dev` from generating AGENTS.md files inside the repository.
+  agentRules: false,
+  experimental: {
+    agentUpgrade: false,
+  },
   turbopack: {
     rules: {
       "*.css": {
