@@ -2,7 +2,7 @@
 
 A multi-user platform to connect, deploy, host and monitor Telegram bots from one dashboard.
 
-> Status: early development. Currently in Phase 1 (project foundation).
+> Status: early development. Phase 1 (project foundation) is complete.
 
 ## Planned features
 
@@ -30,6 +30,49 @@ infra/      Docker Compose, Nginx and deployment files
 docs/       Documentation
 ```
 
+## Getting started (development)
+
+Requirements: Git, Python 3.13, Node.js 20.9 or newer, Docker Desktop.
+
+### 1. Configuration (once)
+
+```bash
+copy infra\.env.example infra\.env
+copy backend\.env.example backend\.env
+```
+
+Fill in the passwords and secrets. See [docs/configuration.md](docs/configuration.md).
+
+### 2. PostgreSQL and Redis
+
+```bash
+cd infra
+docker compose up -d
+docker compose ps
+```
+
+### 3. Backend
+
+```bash
+cd backend
+python -m venv .venv
+.venv\Scripts\activate
+pip install -r requirements-dev.txt
+pytest
+uvicorn app.main:app --reload --port 8000
+```
+
+### 4. Dashboard
+
+```bash
+cd frontend
+npm install
+npm run dev
+```
+
+Open http://localhost:3000. The status card should show "API online".
+
 ## Documentation
 
 - [Architecture](docs/architecture.md)
+- [Configuration](docs/configuration.md)
