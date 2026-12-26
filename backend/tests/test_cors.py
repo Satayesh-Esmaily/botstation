@@ -44,4 +44,4 @@ def test_preflight_from_unknown_origin_is_rejected(client):
 def test_cors_origins_can_be_set_from_environment(monkeypatch):
     monkeypatch.setenv("BOTSTATION_CORS_ORIGINS", '["https://app.example.com"]')
 
-    assert Settings().cors_origins == ["https://app.example.com"]
+    assert Settings(_env_file=None).cors_origins == ["https://app.example.com"]
