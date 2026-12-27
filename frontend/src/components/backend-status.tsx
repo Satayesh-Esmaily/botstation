@@ -2,11 +2,13 @@
 
 import { useEffect, useState } from "react";
 
-import { getHealth, type HealthResponse } from "@/lib/health";
+import { getHealth, getReadiness, type HealthResponse } from "@/lib/health";
+
+type DatabaseState = "ok" | "error" | "unknown";
 
 type Status =
   | { state: "checking" }
-  | { state: "online"; health: HealthResponse; checkedAt: Date }
+  | { state: "online"; health: HealthResponse; database: DatabaseState; checkedAt: Date }
   | { state: "offline"; message: string; checkedAt: Date };
 
 const CHECK_INTERVAL_MS = 10_000;
@@ -20,8 +22,16 @@ function useBackendHealth() {
 
     async function check() {
       try {
-        const health = await getHealth(controller.signal);
-        setStatus({ state: "online", health, checkedAt: new Date() });
+        const [health, readiness] = await Promise.all([
+          getHealth(controller.signal),
+          // An API that has no readiness endpoint yet is shown as "unknown", not as a failure.
+          getReadiness(controller.signal).catch((error) => {
+            if (controller.signal.aborted) throw error;
+            return null;
+          }),
+        ]);
+        const database: DatabaseState = readiness?.checks.database ?? "unknown";
+        setStatus({ state: "online", health, database, checkedAt: new Date() });
       } catch (error) {
         if (controller.signal.aborted) return;
         const message = error instanceof Error ? error.message : "Unknown error";
@@ -44,8 +54,9 @@ function useBackendHealth() {
 export function BackendStatus() {
   const { status, checkAgain } = useBackendHealth();
 
+  const databaseDown = status.state === "online" && status.database === "error";
   const dot =
-    status.state === "online"
+    status.state === "online" && !databaseDown
       ? "bg-emerald-500"
       : status.state === "offline"
         ? "bg-red-500"
@@ -76,6 +87,22 @@ export function BackendStatus() {
           <dd>{status.health.version}</dd>
           <dt className="text-foreground/60">Environment</dt>
           <dd>{status.health.environment}</dd>
+          <dt className="text-foreground/60">Database</dt>
+          <dd
+            className={
+              status.database === "ok"
+                ? "text-emerald-600 dark:text-emerald-400"
+                : status.database === "error"
+                  ? "text-red-600 dark:text-red-400"
+                  : "text-foreground/60"
+            }
+          >
+            {status.database === "ok"
+              ? "Connected"
+              : status.database === "error"
+                ? "Unreachable"
+                : "Unknown"}
+          </dd>
         </dl>
       )}
 
