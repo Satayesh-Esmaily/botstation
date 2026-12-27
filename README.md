@@ -59,6 +59,7 @@ python -m venv .venv
 .venv\Scripts\activate
 pip install -r requirements-dev.txt
 pytest
+alembic upgrade head
 uvicorn app.main:app --reload --port 8000
 ```
 
