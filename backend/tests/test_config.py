@@ -23,7 +23,7 @@ def test_database_url_is_built_from_parts_and_encodes_special_characters(monkeyp
     monkeypatch.setenv("POSTGRES_PORT", "5433")
     monkeypatch.setenv("POSTGRES_DB", "stationdb")
 
-    assert load().database_url == "postgresql+psycopg://bot:p%40ss%3Aw%2Frd@db:5433/stationdb"
+    assert load().database_url == "postgresql+asyncpg://bot:p%40ss%3Aw%2Frd@db:5433/stationdb"
 
 
 def test_redis_url_is_built_from_parts(monkeypatch):
