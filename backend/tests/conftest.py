@@ -3,9 +3,11 @@
 Everything below the imports runs before the application is imported, so the tests never
 depend on a developer's real .env files (real environment variables always win over .env files).
 
-Database safety: tests ALWAYS run against the "botstation_test" database, never against the
-development database. The PostgreSQL user and password are taken from infra/.env, so the tests
-use the same server that Docker Compose starts.
+Database safety: tests NEVER touch the development database. They use two separate databases
+on the same PostgreSQL server (user and password come from infra/.env):
+
+- botstation_test             models and API tests. The schema is created by the real migrations.
+- botstation_test_migrations  the migration tests, which apply and revert migrations repeatedly.
 """
 import asyncio
 import os
@@ -14,10 +16,14 @@ from pathlib import Path
 
 import asyncpg
 import pytest
+from alembic import command
+from alembic.config import Config
 from dotenv import dotenv_values
 
 TEST_DATABASE = "botstation_test"
-DEV_ENV_FILE = Path(__file__).resolve().parents[2] / "infra" / ".env"
+MIGRATION_TEST_DATABASE = "botstation_test_migrations"
+BACKEND_DIR = Path(__file__).resolve().parents[1]
+DEV_ENV_FILE = BACKEND_DIR.parent / "infra" / ".env"
 _dev_env = dotenv_values(DEV_ENV_FILE)
 
 
@@ -43,9 +49,20 @@ os.environ["REDIS_PASSWORD"] = "test-redis-password"
 from fastapi.testclient import TestClient  # noqa: E402
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker  # noqa: E402
 
-from app.core.config import Settings  # noqa: E402
+from app.core.config import Settings, get_settings  # noqa: E402
 from app.db.session import create_engine, create_session_factory  # noqa: E402
 from app.main import create_app  # noqa: E402
+
+
+def make_alembic_config() -> Config:
+    config = Config(str(BACKEND_DIR / "alembic.ini"))
+    config.attributes["configure_logger"] = False  # keep pytest's log capture intact
+    return config
+
+
+@pytest.fixture()
+def alembic_config() -> Config:
+    return make_alembic_config()
 
 
 @pytest.fixture()
@@ -60,8 +77,8 @@ def anyio_backend() -> str:
     return "asyncio"
 
 
-async def _create_test_database_if_missing(settings: Settings) -> None:
-    assert settings.postgres_db == TEST_DATABASE, "refusing to touch any database but the test one"
+async def _create_database_if_missing(settings: Settings, name: str) -> None:
+    assert name.startswith("botstation_test"), "refusing to touch any database but the test ones"
     connection = await asyncpg.connect(
         host=settings.postgres_host,
         port=settings.postgres_port,
@@ -71,24 +88,18 @@ async def _create_test_database_if_missing(settings: Settings) -> None:
         timeout=5,
     )
     try:
-        exists = await connection.fetchval(
-            "SELECT 1 FROM pg_database WHERE datname = $1", settings.postgres_db
-        )
+        exists = await connection.fetchval("SELECT 1 FROM pg_database WHERE datname = $1", name)
         if not exists:
-            await connection.execute(f'CREATE DATABASE "{settings.postgres_db}"')
+            await connection.execute(f'CREATE DATABASE "{name}"')
     finally:
         await connection.close()
 
 
-@pytest.fixture(scope="session")
-def database() -> None:
-    """Makes sure the test database exists.
-
-    If PostgreSQL is not running, the tests that need it are skipped. If it runs but refuses the
-    password, the tests fail on purpose: that is a configuration mistake, not a missing service.
-    """
+def _ensure_database(name: str) -> None:
+    """If PostgreSQL is not running, the tests that need it are skipped. If it runs but refuses
+    the password, the tests fail on purpose: that is a configuration mistake, not a missing service."""
     try:
-        asyncio.run(_create_test_database_if_missing(Settings(_env_file=None)))
+        asyncio.run(_create_database_if_missing(Settings(_env_file=None), name))
     except (OSError, TimeoutError) as error:
         pytest.skip(
             f"PostgreSQL is not reachable ({type(error).__name__}). "
@@ -96,10 +107,62 @@ def database() -> None:
         )
 
 
+@pytest.fixture(scope="session")
+def database() -> None:
+    _ensure_database(TEST_DATABASE)
+
+
+@pytest.fixture(scope="session")
+def migration_database() -> None:
+    _ensure_database(MIGRATION_TEST_DATABASE)
+
+
 @pytest.fixture()
-async def session_factory(database) -> AsyncIterator[async_sessionmaker[AsyncSession]]:
+def migration_database_env(monkeypatch, migration_database) -> Iterator[None]:
+    """Points the settings (and with them Alembic) at the separate migration test database."""
+    monkeypatch.setenv("POSTGRES_DB", MIGRATION_TEST_DATABASE)
+    get_settings.cache_clear()
+    yield
+    get_settings.cache_clear()
+
+
+@pytest.fixture(scope="session")
+def schema(database) -> Iterator[None]:
+    """The real schema, created by the real migrations, once for the whole test run."""
+    config = make_alembic_config()
+    command.upgrade(config, "head")
+    yield
+    command.downgrade(config, "base")
+
+
+@pytest.fixture()
+async def session_factory(schema) -> AsyncIterator[async_sessionmaker[AsyncSession]]:
+    """Sessions that really commit. Use only when a test needs that, and clean up afterwards."""
     engine = create_engine(Settings(_env_file=None).database_url)
     try:
         yield create_session_factory(engine)
+    finally:
+        await engine.dispose()
+
+
+@pytest.fixture()
+async def db_session(schema) -> AsyncIterator[AsyncSession]:
+    """A session whose work is rolled back at the end of the test.
+
+    The test may call commit(): it only releases a savepoint. The outer transaction is never
+    committed, so tests cannot leave data behind or affect each other.
+    """
+    engine = create_engine(Settings(_env_file=None).database_url)
+    try:
+        async with engine.connect() as connection:
+            transaction = await connection.begin()
+            session = AsyncSession(
+                bind=connection, expire_on_commit=False, join_transaction_mode="create_savepoint"
+            )
+            try:
+                yield session
+            finally:
+                await session.close()
+                await transaction.rollback()
     finally:
         await engine.dispose()
