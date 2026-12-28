@@ -15,3 +15,8 @@ NAMING_CONVENTION = {
 
 class Base(DeclarativeBase):
     metadata = MetaData(naming_convention=NAMING_CONVENTION)
+
+    # Values that the database creates (ids, timestamps) are fetched in the same INSERT or UPDATE
+    # statement with RETURNING. Without this, reading them afterwards would trigger a hidden
+    # query, which is not allowed in async code (MissingGreenlet).
+    __mapper_args__ = {"eager_defaults": True}
