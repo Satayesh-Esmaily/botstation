@@ -57,3 +57,26 @@ without needing the citext extension.
 
 Adding a value to a native ENUM needs ALTER TYPE, and removing one is very hard. Text plus a
 CHECK constraint turns the same change into a normal migration.
+
+
+## 10. A bot belongs to one user, and its status is the real state
+
+Every bot has an owner (`owner_id`, foreign key to `users`, `ON DELETE CASCADE`). A bot name is
+unique per owner, not globally. `status` holds one of six lifecycle states (stopped, queued,
+starting, running, stopping, failed) and describes what is really happening: only the worker
+manager changes it, and "running" is set after a health check.
+
+Not stored yet, on purpose: the Telegram token (phase 4), the source type, start time and last
+error (phases 5 and 6). Each is added by a migration when code needs it. A separate "desired
+state" column may be needed for auto-restart policies; it can be added the same way.
+
+## 11. Deleting a user must stop their bots first
+
+The database cascade removes a user's bots, but it cannot stop a running process. User deletion
+through the API will first stop the bots (phase 5). In normal operation an account is disabled
+(`is_active = false`) instead of deleted.
+
+## 12. Relationships are never loaded lazily
+
+Relationships use `lazy="raise"`: touching an unloaded relationship is an error. Code loads what
+it needs explicitly (`selectinload`). This avoids hidden queries, which async code cannot run.
