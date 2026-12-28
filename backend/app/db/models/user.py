@@ -1,11 +1,15 @@
 import enum
 import uuid
+from typing import TYPE_CHECKING
 
 from sqlalchemy import CheckConstraint, Enum, String, Uuid, text
-from sqlalchemy.orm import Mapped, mapped_column, validates
+from sqlalchemy.orm import Mapped, mapped_column, relationship, validates
 
 from app.db.base import Base
 from app.db.mixins import TimestampMixin
+
+if TYPE_CHECKING:
+    from app.db.models.bot import Bot
 
 
 class UserRole(enum.StrEnum):
@@ -45,6 +49,12 @@ class User(TimestampMixin, Base):
         server_default=UserRole.USER.value,
     )
     is_active: Mapped[bool] = mapped_column(default=True, server_default=text("true"))
+
+    # lazy="raise": user.bots must be loaded explicitly, for example with selectinload(User.bots).
+    # passive_deletes: deleting a user does not load its bots first. The database cascade removes them.
+    bots: Mapped[list["Bot"]] = relationship(
+        back_populates="owner", cascade="all, delete-orphan", passive_deletes=True, lazy="raise"
+    )
 
     @validates("email")
     def _normalize_email(self, _key: str, value: str) -> str:
