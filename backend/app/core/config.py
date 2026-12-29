@@ -54,6 +54,10 @@ class Settings(BaseSettings):
     # API share one origin behind Nginx, so this list can stay empty there.
     cors_origins: list[str] = ["http://localhost:3000", "http://127.0.0.1:3000"]
 
+    # Public sign-up. Closed by default: accounts are created by an administrator until the
+    # platform can safely run code from strangers (see docs/decisions.md).
+    registration_open: bool = False
+
     # --- Security (no defaults on purpose: the app refuses to start without them) ---
     secret_key: SecretStr  # signs login tokens (phase 2), at least 32 characters
     encryption_key: SecretStr  # encrypts bot tokens and variables at rest (phase 4)
