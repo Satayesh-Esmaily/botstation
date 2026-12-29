@@ -37,6 +37,7 @@ Later sources win:
 | `REDIS_HOST` | no | `127.0.0.1` | |
 | `REDIS_PORT` | no | `6379` | |
 | `REDIS_PASSWORD` | yes | | Also read by Docker Compose |
+| `BOTSTATION_REGISTRATION_OPEN` | no | `false` | `true` allows anyone to register through the API |
 
 The `POSTGRES_*` and `REDIS_*` variables also work with the `BOTSTATION_` prefix.
 
