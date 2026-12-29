@@ -19,6 +19,7 @@ import pytest
 from alembic import command
 from alembic.config import Config
 from dotenv import dotenv_values
+from sqlalchemy import text  
 
 TEST_DATABASE = "botstation_test"
 MIGRATION_TEST_DATABASE = "botstation_test_migrations"
@@ -166,3 +167,31 @@ async def db_session(schema) -> AsyncIterator[AsyncSession]:
                 await transaction.rollback()
     finally:
         await engine.dispose()
+
+
+
+async def _truncate_all_tables() -> None:
+    engine = create_engine(Settings(_env_file=None).database_url)
+    try:
+        async with engine.begin() as connection:
+            await connection.execute(text("TRUNCATE users CASCADE"))  # bots go with their users
+    finally:
+        await engine.dispose()
+
+
+@pytest.fixture()
+def clean_database(schema) -> Iterator[None]:
+    """For tests that go through the API: the API really commits, so the tables are emptied
+    before and after each such test."""
+    asyncio.run(_truncate_all_tables())
+    yield
+    asyncio.run(_truncate_all_tables())
+
+
+@pytest.fixture()
+def registration_open(client) -> Iterator[None]:
+    """Opens public registration for one test (it is closed by default)."""
+    open_settings = get_settings().model_copy(update={"registration_open": True})
+    client.app.dependency_overrides[get_settings] = lambda: open_settings
+    yield
+    client.app.dependency_overrides.pop(get_settings, None)
