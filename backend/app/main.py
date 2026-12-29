@@ -8,6 +8,11 @@ from app.api.v1.router import api_router
 from app.core.config import get_settings
 from app.db.session import create_engine, create_session_factory
 
+from fastapi.exceptions import RequestValidationError
+
+from backend.app.api.errors import validation_error_handler
+
+from backend.app.api.errors import validation_error_handler
 
 @asynccontextmanager
 async def lifespan(app: FastAPI) -> AsyncIterator[None]:
@@ -42,7 +47,7 @@ def create_app() -> FastAPI:
         allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
         allow_headers=["Authorization", "Content-Type"],
     )
-
+    app.add_exception_handler(RequestValidationError, validation_error_handler)
     app.include_router(api_router, prefix="/api/v1")
     return app
 
