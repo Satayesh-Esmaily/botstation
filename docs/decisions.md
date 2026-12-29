@@ -80,3 +80,27 @@ through the API will first stop the bots (phase 5). In normal operation an accou
 
 Relationships use `lazy="raise"`: touching an unloaded relationship is an error. Code loads what
 it needs explicitly (`selectinload`). This avoids hidden queries, which async code cannot run.
+
+
+## 13. Argon2id for password hashing
+
+Chosen because OWASP recommends it and RFC 9106 standardises it. `argon2-cffi` is the reference
+Python binding. Hashing runs in a dedicated 4-thread pool: each hash needs about 64 MiB and
+150 ms, and this caps memory use under load.
+
+## 14. Passwords: 15 characters minimum, no composition rules
+
+NIST SP 800-63B-4 requires at least 15 characters when the password is the only login factor.
+Composition rules are not used. Passwords are normalized to Unicode NFC before hashing. The
+blocklist is small for now.
+
+## 15. Registration is closed by default
+
+`BOTSTATION_REGISTRATION_OPEN=false`. Until `DockerRunner` exists, no code from strangers is
+executed, so accounts are created by an administrator (task 2.8). The endpoint exists and is
+tested, so opening it later is a configuration change.
+
+## 16. Validation errors never repeat submitted values
+
+FastAPI's default 422 body includes the submitted value, which would send passwords back. A
+custom handler keeps only `loc`, `msg` and `type`.
