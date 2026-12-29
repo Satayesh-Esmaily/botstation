@@ -10,9 +10,7 @@ from app.db.session import create_engine, create_session_factory
 
 from fastapi.exceptions import RequestValidationError
 
-from backend.app.api.errors import validation_error_handler
-
-from backend.app.api.errors import validation_error_handler
+from app.api.errors import validation_error_handler
 
 @asynccontextmanager
 async def lifespan(app: FastAPI) -> AsyncIterator[None]:
