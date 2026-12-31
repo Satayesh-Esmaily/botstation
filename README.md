@@ -27,6 +27,8 @@
 | Data | PostgreSQL, Redis |
 | Infrastructure | Docker, Docker Compose, Nginx, Linux VPS |
 
+---
+
 ## Repository layout
 
 ```text
