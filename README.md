@@ -6,6 +6,8 @@
 
 <p><strong>Status:</strong> early development. Phase 1 (project foundation) is complete.</p>
 
+</div>
+
 ## Planned features
 
 - Connect bots with a Telegram token, a ZIP upload, or a GitHub repository
