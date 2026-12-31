@@ -20,6 +20,8 @@
 
 ## Tech stack
 
+| **Layer** | **Technology** |
+| :--- | :--- |
 | Frontend | Next.js, React, TypeScript, Tailwind CSS |
 | Backend | Python, FastAPI, SQLAlchemy, Pydantic |
 | Data | PostgreSQL, Redis |
