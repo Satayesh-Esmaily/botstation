@@ -32,8 +32,6 @@
 ## Repository layout
 
 ```text
-backend/    FastAPI application (API and worker manager)
-frontend/   Next.js dashboard
 infra/      Docker Compose, Nginx and deployment files
 docs/       Documentation
 ```
