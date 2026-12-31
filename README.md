@@ -2,7 +2,7 @@
 
 # BotStation
 
-A multi-user platform to connect, deploy, host and monitor Telegram bots from one dashboard.
+<p>A multi-user platform to connect, deploy, host and monitor Telegram bots from one dashboard.</p>
 
 > Status: early development. Phase 1 (project foundation) is complete.
 
