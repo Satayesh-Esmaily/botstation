@@ -81,6 +81,8 @@ npm run dev
 
 Open http://localhost:3000. The status card should show "API online".
 
+---
+
 ## Documentation
 
 - [Architecture](docs/architecture.md)
