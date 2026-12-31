@@ -8,6 +8,8 @@
 
 </div>
 
+---
+
 ## Planned features
 
 - Connect bots with a Telegram token, a ZIP upload, or a GitHub repository
