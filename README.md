@@ -32,8 +32,6 @@
 ## Repository layout
 
 ```text
-infra/      Docker Compose, Nginx and deployment files
-docs/       Documentation
 ```
 
 ## Getting started (development)
