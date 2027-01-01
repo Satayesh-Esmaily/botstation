@@ -11,12 +11,14 @@ on the same PostgreSQL server (user and password come from infra/.env):
 """
 import asyncio
 import os
-from collections.abc import AsyncIterator, Iterator
+import uuid                                                  # new
+from collections.abc import AsyncIterator, Callable, Iterator  # Callable is new
 from pathlib import Path
 
 import asyncpg
 import pytest
 from alembic import command
+from argon2 import PasswordHasher                            # new
 from alembic.config import Config
 from dotenv import dotenv_values
 from sqlalchemy import text  
