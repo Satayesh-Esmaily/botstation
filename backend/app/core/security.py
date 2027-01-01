@@ -17,6 +17,9 @@ _hasher = PasswordHasher()
 # a ceiling on memory use (4 x 64 MiB) when many people log in at the same moment.
 _executor = ThreadPoolExecutor(max_workers=4, thread_name_prefix="password-hash")
 
+# A hash of a throwaway password. When a login names an unknown email, the password is still
+# checked against this hash, so "no such account" and "wrong password" take equally long.
+DUMMY_PASSWORD_HASH = _hasher.hash("botstation-dummy-password-for-timing")
 
 def prepare_password(password: str) -> str:
     """Unicode NFC normalization (NIST SP 800-63B-4), so the same visible password always
