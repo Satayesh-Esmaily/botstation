@@ -26,7 +26,7 @@ Later sources win:
 | Variable | Required | Default | Description |
 |---|---|---|---|
 | `BOTSTATION_ENVIRONMENT` | no | `development` | `development`, `test` or `production`. Production hides the API docs |
-| `BOTSTATION_SECRET_KEY` | yes | | Signs login tokens. At least 32 characters |
+| `BOTSTATION_SECRET_KEY` | yes | | Signs CSRF tokens. At least 32 characters |
 | `BOTSTATION_ENCRYPTION_KEY` | yes | | Encrypts bot tokens and variables. URL-safe base64 of 32 bytes |
 | `BOTSTATION_CORS_ORIGINS` | no | `localhost:3000` and `127.0.0.1:3000` | JSON list of browser origins allowed to call the API |
 | `POSTGRES_HOST` | no | `127.0.0.1` | |
@@ -38,6 +38,8 @@ Later sources win:
 | `REDIS_PORT` | no | `6379` | |
 | `REDIS_PASSWORD` | yes | | Also read by Docker Compose |
 | `BOTSTATION_REGISTRATION_OPEN` | no | `false` | `true` allows anyone to register through the API |
+| `BOTSTATION_SESSION_IDLE_TIMEOUT_HOURS` | no | `24` | A login session ends after this many hours without activity |
+| `BOTSTATION_SESSION_LIFETIME_DAYS` | no | `14` | A login session ends after this many days, whatever the activity |
 
 The `POSTGRES_*` and `REDIS_*` variables also work with the `BOTSTATION_` prefix.
 
@@ -66,7 +68,7 @@ python -c "import secrets; print(secrets.token_urlsafe(24))"
 
 - Never commit a real `.env` file.
 - Back up `BOTSTATION_ENCRYPTION_KEY`. Without it, every encrypted value in the database is lost.
-- Changing `BOTSTATION_SECRET_KEY` logs every user out.
+- Changing `BOTSTATION_SECRET_KEY` invalidates every CSRF token. Nobody is logged out: the dashboard gets a new token from `/auth/me`.
 - PostgreSQL only reads `POSTGRES_PASSWORD` when its data folder is first created. Changing it later in `infra/.env` does not change the database password.
 - The backend refuses to start if a secret is missing, too weak, or still set to the `change-me` placeholder.
 
