@@ -49,6 +49,7 @@ os.environ["POSTGRES_PASSWORD"] = _password
 os.environ["POSTGRES_DB"] = TEST_DATABASE
 os.environ["REDIS_PASSWORD"] = "test-redis-password"
 
+from app.db.models import User, UserRole  # noqa: E402
 from fastapi.testclient import TestClient  # noqa: E402
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker  # noqa: E402
 
@@ -197,3 +198,78 @@ def registration_open(client) -> Iterator[None]:
     client.app.dependency_overrides[get_settings] = lambda: open_settings
     yield
     client.app.dependency_overrides.pop(get_settings, None)
+
+
+
+TEST_PASSWORD = "correct horse battery"
+
+
+@pytest.fixture()
+def password() -> str:
+    return TEST_PASSWORD
+
+
+@pytest.fixture(scope="session")
+def known_password_hash() -> str:
+    """One hash of TEST_PASSWORD for the whole run, so creating users in tests stays fast."""
+    return PasswordHasher().hash(TEST_PASSWORD)
+
+
+@pytest.fixture()
+def make_user(clean_database, known_password_hash) -> Callable[..., uuid.UUID]:
+    """Inserts a user directly into the database. Returns its id."""
+
+    def make(
+        email: str = "ann@example.com",
+        *,
+        is_active: bool = True,
+        role: UserRole = UserRole.USER,
+        password_hash: str | None = None,
+    ) -> uuid.UUID:
+        async def insert() -> uuid.UUID:
+            engine = create_engine(Settings(_env_file=None).database_url)
+            try:
+                async with create_session_factory(engine)() as db:
+                    user = User(
+                        email=email,
+                        password_hash=password_hash or known_password_hash,
+                        role=role,
+                        is_active=is_active,
+                    )
+                    db.add(user)
+                    await db.commit()
+                    return user.id
+            finally:
+                await engine.dispose()
+
+        return asyncio.run(insert())
+
+    return make
+
+
+@pytest.fixture()
+def sql(clean_database) -> Callable[..., list[tuple]]:
+    """Runs one SQL statement on the test database and returns the rows (for sync tests)."""
+
+    def run(statement: str, **params) -> list[tuple]:
+        async def execute() -> list[tuple]:
+            engine = create_engine(Settings(_env_file=None).database_url)
+            try:
+                async with engine.begin() as connection:
+                    result = await connection.execute(text(statement), params)
+                    return [tuple(row) for row in result.fetchall()] if result.returns_rows else []
+            finally:
+                await engine.dispose()
+
+        return asyncio.run(execute())
+
+    return run
+
+
+@pytest.fixture()
+def second_browser(clean_database) -> Iterator[TestClient]:
+    """Another visitor with its own cookies. It is a separate instance of the application (with
+    its own database connections), so the two share only the database: exactly like two servers
+    behind one load balancer."""
+    with TestClient(create_app()) as other:
+        yield other
