@@ -104,3 +104,33 @@ tested, so opening it later is a configuration change.
 
 FastAPI's default 422 body includes the submitted value, which would send passwords back. A
 custom handler keeps only `loc`, `msg` and `type`.
+
+
+## 17. Server-side sessions instead of JWT
+
+The dashboard is a first-party web app with one backend, and the API loads the user on every
+request anyway to check that the account is active. JWT's main advantage (no lookup) is gone,
+while its costs remain: refresh-token rotation, reuse detection, signing-key management and
+slow revocation. A random token in an HttpOnly cookie, stored as a hash in PostgreSQL, is
+simpler, can be revoked immediately, and works across several servers because they share the
+database. Programmatic API access, if needed, will use separate personal access tokens.
+
+## 18. Session lifetimes: 24 hours idle, 14 days absolute
+
+Longer than the short timeouts usual for high-security sites, because the dashboard is checked
+daily and constant re-login would push people to weak habits. Shorter than consumer sites that
+keep people logged in for weeks, because the dashboard controls running code and stores
+secrets. Both values are settings. Sensitive actions will later ask for the password again.
+
+## 19. CSRF: a session-bound token, plus an Origin check on login
+
+A synchronizer-style token (an HMAC of the session id) is the main defence, as OWASP
+recommends for stateful applications. It needs no extra storage, is returned in the response
+body, and is sent back in a header. SameSite=Lax is an additional layer. Login happens before a
+session exists, so it is protected by an Origin check (and by accepting JSON only).
+
+## 20. Login failures are indistinguishable
+
+Unknown email, wrong password and disabled account produce the same response, and a dummy hash
+is verified for unknown emails so the timing is the same. Accounts cannot be discovered by
+trying to log in.
