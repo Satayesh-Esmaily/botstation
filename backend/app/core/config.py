@@ -105,6 +105,11 @@ class Settings(BaseSettings):
         return self
 
     @property
+    def cookie_secure(self) -> bool:
+        """Browsers only send "Secure" cookies over HTTPS. Production always uses HTTPS."""
+        return self.environment == "production"
+
+    @property
     def docs_enabled(self) -> bool:
         """The interactive API docs are hidden in production."""
         return self.environment != "production"
